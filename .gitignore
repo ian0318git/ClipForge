@@ -1,0 +1,13 @@
+
+# ClipForge 媒體素材與暫存排除
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.mp3
+*.srt
+*.ass
+output/
+tmp/
+.venv/
+__pycache__/
