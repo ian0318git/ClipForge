@@ -1,0 +1,68 @@
+{
+    "clips": [
+        {
+            "start": 1777.39,
+            "end": 1798.39,
+            "text": "真的假的",
+            "dialogues": [
+                {
+                    "start": 0,
+                    "end": 21.0,
+                    "zh": "真的假的",
+                    "en": "Funny moment",
+                    "speaker": "Xx"
+                }
+            ],
+            "stickers_or_callouts": [
+                {
+                    "start": 1,
+                    "end": 5,
+                    "text": "精華時刻"
+                }
+            ]
+        },
+        {
+            "start": 1993.14,
+            "end": 2015.14,
+            "text": "真的假的",
+            "dialogues": [
+                {
+                    "start": 0,
+                    "end": 22.0,
+                    "zh": "真的假的",
+                    "en": "Funny moment",
+                    "speaker": "Xx"
+                }
+            ],
+            "stickers_or_callouts": [
+                {
+                    "start": 1,
+                    "end": 5,
+                    "text": "精華時刻"
+                }
+            ]
+        },
+        {
+            "start": 2155.88,
+            "end": 2177.88,
+            "text": "KTV的很好笑",
+            "dialogues": [
+                {
+                    "start": 0,
+                    "end": 22.0,
+                    "zh": "KTV的很好笑",
+                    "en": "Funny moment",
+                    "speaker": "Xx"
+                }
+            ],
+            "stickers_or_callouts": [
+                {
+                    "start": 1,
+                    "end": 5,
+                    "text": "精華時刻"
+                }
+            ]
+        }
+    ],
+    "total_duration": 65.0
+}

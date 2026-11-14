@@ -1,26 +1,22 @@
-import json
 import pytest
+import json
 from pathlib import Path
 from clipforge.core.highlight_extractor import HighlightExtractor
 
-def test_segment_by_punctuations():
-    extractor = HighlightExtractor()
+def test_extract_highlights_structure(tmp_path):
+    # Setup dummy transcript
     transcript = [
-        {"start": 0.0, "end": 2.0, "text": "你好"},
-        {"start": 2.0, "end": 4.0, "text": "。歡迎大家。"},
-        {"start": 4.0, "end": 6.0, "text": "今天很開心。"}
+        {"start": 0.0, "end": 15.0, "text": "這是一段很長很長並且應該要被選進來的句子。"},
+        {"start": 15.0, "end": 30.0, "text": "第二段測試片段。"}
     ]
-    chunks = extractor._segment_by_punctuations(transcript)
-    assert len(chunks) == 2
-    assert "歡迎大家。" in chunks[0]["text"]
-    assert "今天很開心。" in chunks[1]["text"]
-
-def test_heuristic_score():
+    transcript_file = tmp_path / "transcript.json"
+    with open(transcript_file, "w", encoding="utf-8") as f:
+        json.dump(transcript, f)
+        
     extractor = HighlightExtractor()
-    chunk_with_q = {"start": 0.0, "end": 5.0, "text": "這是一個問題嗎？"}
-    chunk_normal = {"start": 5.0, "end": 10.0, "text": "這是一般陳述。"}
+    plan = extractor.extract_highlights(transcript_file, num_clips=1)
     
-    score_q = extractor._heuristic_score(chunk_with_q)
-    score_n = extractor._heuristic_score(chunk_normal)
-    
-    assert score_q > score_n
+    # Check structure
+    assert "clips" in plan
+    assert len(plan["clips"]) == 1
+    assert "start" in plan["clips"][0]

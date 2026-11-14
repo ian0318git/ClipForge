@@ -8,12 +8,13 @@ class SubtitleBuilder:
     def __init__(self, font_name: str = "WenQuanYi Zen Hei"):
         self.font_name = font_name
 
-    def generate_ass(self, segments: List[Dict[str, Any]], title: str, output_path: Path):
+    def generate_ass(self, segments: List[Dict[str, Any]], title: str, output_path: Path, watermark: str = ""):
         """
-        Generate an ASS subtitle file for a clip.
-        segments: list of segments with 'start', 'end', 'text' relative to the NEW clip timeline.
+        Generate an ASS subtitle file with multiple styles:
+        - Default: Bottom Bilingual
+        - CalloutTop: Top stickers/callouts
+        - Watermark: Fixed text
         """
-        # ASS Header
         ass_content = [
             "[Script Info]",
             "ScriptType: v4.00+",
@@ -23,32 +24,42 @@ class SubtitleBuilder:
             "",
             "[V4+ Styles]",
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-            # Header Style: Top, Big, Yellow/White with Black Outline
-            f"Style: Header, {self.font_name}, 80, &H00FFFFFF, &H000000FF, &H00000000, &H00000000, 1, 0, 0, 0, 100, 100, 0, 0, 1, 4, 2, 8, 50, 50, 100, 1",
-            # Body Style: Bottom, Medium
-            f"Style: Body, {self.font_name}, 60, &H00FFFFFF, &H000000FF, &H00000000, &H00000000, 0, 0, 0, 0, 100, 100, 0, 0, 1, 3, 1, 2, 50, 50, 150, 1",
+            # Default Style: Bottom, Bilingual (Zh + En)
+            f"Style: Default, {self.font_name}, 50, &H00FFFFFF, &H000000FF, &H00000000, &H00000000, 1, 0, 0, 0, 100, 100, 0, 0, 1, 3, 1, 2, 80, 80, 200, 1",
+            # CalloutTop Style: Top, Bold, Glow effect (simulated with shadow/outline)
+            f"Style: CalloutTop, {self.font_name}, 70, &H0000FFFF, &H000000FF, &H00FFFFFF, &H00000000, 1, 0, 0, 0, 100, 100, 0, 0, 1, 4, 4, 8, 50, 50, 100, 1",
+            # Watermark Style: Fixed position
+            f"Style: Watermark, {self.font_name}, 40, &H80FFFFFF, &H000000FF, &H00000000, &H00000000, 0, 0, 0, 0, 100, 100, 0, 0, 1, 1, 0, 7, 30, 30, 30, 1",
             "",
             "[Events]",
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
         ]
 
-        # Add Title (Header) - Always present or per-segment? 
-        # Requirement says "Header Title: Fixed display at top safety zone". 
-        # I'll display it for the entire duration of the clip.
-        clip_duration = segments[-1]["end"] if segments else 0
-        ass_content.append(f"Dialogue: 0,0:00:00.00,{self._format_ts(clip_duration)},Header,,0,0,0,,{title}")
+        # Add Watermark (Persistent)
+        if watermark:
+            clip_duration = 3600 # Assume max 1 hour for watermark duration if not specified
+            ass_content.append(f"Dialogue: 0,0:00:00.00,{self._format_ts(clip_duration)},Watermark,,0,0,0,,{watermark}")
 
-        # Add Body Captions
-        for seg in segments:
+        # Add Dialogues (Default style)
+        # Expect segments to have 'start', 'end', 'speaker', 'zh', 'en'
+        for seg in segments.get("dialogues", []):
             start_ts = self._format_ts(seg["start"])
             end_ts = self._format_ts(seg["end"])
-            text = seg["text"].replace("\n", "\\N")
-            ass_content.append(f"Dialogue: 1,{start_ts},{end_ts},Body,,0,0,0,,{text}")
+            # Format: Speaker: Zh \N En
+            speaker_prefix = f"{seg.get('speaker', 'Xx')}: "
+            text = f"{speaker_prefix}{seg['zh']}\\N{{\\fs35}}{seg.get('en', '')}"
+            ass_content.append(f"Dialogue: 1,{start_ts},{end_ts},Default,,0,0,0,,{text}")
+
+        # Add Callouts (CalloutTop style)
+        for callout in segments.get("stickers_or_callouts", []):
+            start_ts = self._format_ts(callout["start"])
+            end_ts = self._format_ts(callout["end"])
+            ass_content.append(f"Dialogue: 2,{start_ts},{end_ts},CalloutTop,,0,0,0,,{callout['text']}")
 
         with open(output_path, "w", encoding="utf-8-sig") as f:
             f.write("\n".join(ass_content))
         
-        logger.info(f"ASS subtitle generated: {output_path}")
+        logger.info(f"Enhanced ASS subtitle generated: {output_path}")
 
     def _format_ts(self, seconds: float) -> str:
         h = int(seconds // 3600)

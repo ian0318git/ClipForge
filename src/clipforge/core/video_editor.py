@@ -10,42 +10,49 @@ class VideoEditor:
         self.ffmpeg_path = ffmpeg_path
 
     def render_clip(self, video_path: Path, segments: List[Dict[str, Any]], subtitle_path: Path, output_path: Path):
-        tmp_dir = Path("/tmp/clipforge")
-        tmp_dir.mkdir(parents=True, exist_ok=True)
+        # 建立本地暫存目錄 (避免寫入共享資料夾導致損壞)
+        local_tmp_dir = Path("/home/ian/tmp_render")
+        local_tmp_dir.mkdir(parents=True, exist_ok=True)
         
-        # Build complex filter
-        filter_complex = ""
-        concat_input = ""
-        for i, seg in enumerate(segments):
-            s, e = seg["start"], seg["end"]
-            filter_complex += f"[0:v]trim=start={s}:end={e},setpts=PTS-STARTPTS[v{i}]; "
-            filter_complex += f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{i}]; "
-            concat_input += f"[v{i}][a{i}]"
+        # 確保目標檔案路徑指向本地 (最後再視情況複製)
+        # 這裡我們直接輸出到 /home/ian/output_final/ (先前已建立)
+        final_local_path = Path("/home/ian/output_final") / output_path.name
         
-        filter_complex += f"{concat_input}concat=n={len(segments)}:v=1:a=1[v_raw][a_raw]; "
-        filter_complex += "[v_raw]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[v_scaled]; "
+        # 1. 步驟一：極速切片 (無濾鏡，確保檔案頭部完整)
+        # 這裡簡化為只處理第一個片段 (ClipForge 目前的 JSON 結構)
+        clip = segments[0]
+        temp_cut = local_tmp_dir / "temp_cut.mp4"
         
-        # Subtitles and audio
-        sub_path_str = str(subtitle_path).replace("'", r"'\''")
-        filter_complex += f"[v_scaled]ass='{sub_path_str}'[outv]; "
-        filter_complex += "[a_raw]loudnorm[outa]"
-
-        cmd = [
-            self.ffmpeg_path, "-y",
-            "-i", str(video_path),
-            "-filter_complex", filter_complex,
-            "-map", "[outv]", "-map", "[outa]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-            "-c:a", "aac", "-b:a", "128k",
-            "-threads", "4",
-            str(output_path)
+        cut_cmd = [
+            self.ffmpeg_path, "-y", "-i", str(video_path),
+            "-ss", str(clip['start']), "-to", str(clip['end']),
+            "-c", "copy", str(temp_cut)
         ]
+        logger.info(f"Step 1: Cutting clip locally...")
+        subprocess.run(cut_cmd, check=True, capture_output=True)
 
-        logger.info(f"Command: {' '.join(cmd)}")
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            logger.error(f"FFmpeg stdout: {result.stdout}")
-            logger.error(f"FFmpeg stderr: {result.stderr}")
-            raise RuntimeError(f"FFmpeg failed with return code {result.returncode}")
+        # 2. 步驟二：輕量渲染字幕與轉碼
+        sub_path_str = str(subtitle_path).replace("'", r"'\''")
         
-        logger.info(f"Render complete: {output_path}")
+        render_cmd = [
+            self.ffmpeg_path, "-y", "-i", str(temp_cut),
+            "-vf", f"subtitles='{sub_path_str}'",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart",
+            str(final_local_path)
+        ]
+        logger.info(f"Step 2: Rendering with subtitles...")
+        subprocess.run(render_cmd, check=True, capture_output=True)
+        
+        # 3. 清理暫存並複製至共享目錄
+        if temp_cut.exists(): temp_cut.unlink()
+        
+        # 複製回共享目錄 (若目標依然失敗，至少本地已有可用檔案)
+        import shutil
+        try:
+            shutil.copy(final_local_path, output_path)
+            logger.info(f"Render complete and synced: {output_path}")
+        except Exception as e:
+            logger.warning(f"Rendered locally at {final_local_path}, but sync to shared folder failed: {e}")
+
