@@ -21,15 +21,27 @@ uv run python -m clipforge info "/mnt/hgfs/VideoWorkspace/your-video.mp4"
 
 ## 使用的技術
 
-ClipForge 運用一系列強大的工具和函式庫：
+ClipForge 運用一系列強大的工具和函式庫，實現其 AI 驅動的影片剪輯功能：
 
 ### 核心影音處理
 *   **FFmpeg / FFprobe**: 核心工具，用於音軌提取、影片裁切、拼接、縮放 (1080x1920 直式輸出)、背景模糊、音量標準化 (loudnorm) 以及燒錄 ASS 字幕與大字卡。
 
 ### AI 語音與音訊處理
-*   **faster-whisper**: 高效能語音轉文字函式庫 (base 模型, int8 量化)。
-*   **OpenCC**: 簡轉繁體中文轉換。
-*   **Librosa**: 音樂與音訊分析，用於演唱會模式的能量包絡線與高潮區段定位。
+*   **faster-whisper**: 高效能語音轉文字函式庫，專為 CPU 推理優化，使用 `base` 模型與 `int8` 量化。
+*   **OpenCC (Open Chinese Convert)**: 用於將 `faster-whisper` 產生的簡體中文逐字稿轉換為繁體中文。
+*   **Librosa**: 音樂與音訊分析函式庫，在演唱會模式中用於 RMS 能量包絡線、節拍強度計算及高能量區段識別。
+*   **soundfile**: 提供穩健的音訊檔案 I/O，用於 `faster-whisper` 和 `librosa` 處理前的 WAV 檔案讀取。
+
+### 開發與管理
+*   **Python 3.12**: 主要程式語言。
+*   **uv**: 快速的 Python 套件管理器與虛擬環境工具。
+*   **Git / GitHub**: 版本控制與協作開發。
+*   **pytest**: 單元測試框架。
+*   **pathlib**: Python 標準函式庫，提供物件導向的檔案路徑操作。
+*   **subprocess**: Python 標準函式庫，用於安全地執行 FFmpeg 等外部命令。
+*   **JSON**: 用於結構化資料儲存 (逐字稿、剪輯計畫)。
+*   **Markdown**: 用於生成報告與文件。
+*   **ASS (Advanced SubStation Alpha)**: 一種進階字幕格式，用於自定義樣式的字幕與大字卡。
 
 ## CLI 使用方式
 
@@ -38,7 +50,7 @@ ClipForge 運用一系列強大的工具和函式庫：
 
 ```bash
 uv run python -m clipforge learn \
-    --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
+    --raw "/mnt/hgfs/VideoWorkspace/your-long-video.mp4" \
     --shorts-dir "/mnt/hgfs/VideoWorkspace/my-shorts/" \
     --output "style_profile.json"
 ```
@@ -67,7 +79,11 @@ ClipForge 是透過人類開發者監督，協同三個 AI 工具完成的協作
 | Google Gemini | 獨立分析、替代方案評估與交叉審查 |
 | Codex CLI | 程式碼實作、除錯、測試與重構 |
 
-\`\`\`mermaid
+### 工程哲學
+
+AI 生成建議與程式碼，但工程決策始終由人類監督。目標不僅是加速編碼，而是將 AI 作為協作工具，構建可測試、易維護且實用的軟體。
+
+```mermaid
 flowchart TD
     A["人類開發者<br/>需求與目標定義"] --> B["ChatGPT<br/>架構分析與技術方案"]
     A --> C["Gemini<br/>獨立分析與方案挑戰"]
@@ -87,4 +103,4 @@ flowchart TD
 
     G -- "Yes" --> I["人類驗收與版本確認"]
     I --> J["ClipForge Release"]
-\`\`\`
+```
