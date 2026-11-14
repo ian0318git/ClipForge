@@ -1,22 +1,19 @@
 import pytest
-import json
 from pathlib import Path
 from clipforge.core.highlight_extractor import HighlightExtractor
+import json
 
-def test_extract_highlights_structure(tmp_path):
-    # Setup dummy transcript
+def test_extract_highlights_categorization(tmp_path):
     transcript = [
-        {"start": 0.0, "end": 15.0, "text": "這是一段很長很長並且應該要被選進來的句子。"},
-        {"start": 15.0, "end": 30.0, "text": "第二段測試片段。"}
+        {"start": 0.0, "end": 10.0, "text": "哈哈這太好笑了。"},
+        {"start": 10.0, "end": 20.0, "text": "你怎麼這麼可愛。"}
     ]
     transcript_file = tmp_path / "transcript.json"
     with open(transcript_file, "w", encoding="utf-8") as f:
         json.dump(transcript, f)
         
     extractor = HighlightExtractor()
-    plan = extractor.extract_highlights(transcript_file, num_clips=1)
+    plan = extractor.extract_highlights(transcript_file)
     
-    # Check structure
-    assert "clips" in plan
-    assert len(plan["clips"]) == 1
-    assert "start" in plan["clips"][0]
+    assert plan["clips"][0]["category"] == "情緒峰值與笑聲"
+    assert plan["clips"][1]["category"] == "高甜與曖昧張力"
