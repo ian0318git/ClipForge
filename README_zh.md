@@ -49,6 +49,31 @@ ClipForge 運用一系列強大的工具和函式庫，實現其 AI 驅動的影
 *   **共享資料夾**: 實現主機與虛擬機之間的媒體檔案共享。
 *   **文泉驛正黑 (WenQuanYi Zen Hei)**: 預設的繁體中文字型，確保字幕渲染的正確性。
 
+## CLI 使用說明
+
+### 個人化風格學習
+從原始長片與您手動剪輯的短片資料夾中學習您的剪輯風格。
+
+```bash
+uv run python -m clipforge learn \
+    --raw "/mnt/hgfs/VideoWorkspace/您的長影片.mp4" \
+    --shorts-dir "/mnt/hgfs/VideoWorkspace/我的短片資料夾/" \
+    --output "/mnt/hgfs/VideoWorkspace/output/我的風格設定檔.json"
+```
+
+### 使用個人化風格自動剪輯
+使用個人化風格設定檔或預設樣式來執行完整的自動化剪輯流程（分析 -> 渲染）。
+
+```bash
+# 使用個人化風格設定檔
+uv run python -m clipforge render "/mnt/hgfs/VideoWorkspace/您的影片.mp4" "/mnt/hgfs/VideoWorkspace/output/您的剪輯計畫.json" \
+    --style-profile "/mnt/hgfs/VideoWorkspace/output/我的風格設定檔.json"
+
+# 使用 CP 互動預設樣式
+uv run python -m clipforge render "/mnt/hgfs/VideoWorkspace/your-video.mp4" "/mnt/hgfs/VideoWorkspace/output/your_clip_plan.json" \
+    --preset cp
+```
+
 ## AI 協作開發模式
 
 ClipForge 是透過人類開發者監督，協同三個 AI 工具完成的協作工程專案。

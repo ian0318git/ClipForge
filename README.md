@@ -37,8 +37,8 @@ ClipForge leverages a suite of powerful tools and libraries for its AI-powered v
 *   **uv**: A fast Python package manager and virtual environment tool.
 *   **Git / GitHub**: For version control and collaborative development.
 *   **pytest**: The testing framework for unit tests.
-*   **pathlib**: Python\'s standard library for object-oriented filesystem paths.
-*   **subprocess**: Python\'s standard library for running external commands like FFmpeg.
+*   **pathlib**: Python`s standard library for object-oriented filesystem paths.
+*   **subprocess**: Python`s standard library for running external commands like FFmpeg.
 *   **JSON**: For structured data storage (transcripts, clip plans).
 *   **Markdown**: For generating reports and documentation.
 *   **ASS (Advanced SubStation Alpha)**: An advanced subtitle format for custom-styled subtitles and headers.
@@ -48,6 +48,31 @@ ClipForge leverages a suite of powerful tools and libraries for its AI-powered v
 *   **VMware**: Virtualization platform for Linux on Windows.
 *   **Shared Folders**: For seamless media sharing between host and VM.
 *   **WenQuanYi Zen Hei (文泉驛正黑)**: Default Traditional Chinese font for accurate subtitle rendering.
+
+## CLI Usage
+
+### Personalized Style Learning
+Learn your editing style from a raw video and a folder of your manually cut shorts.
+
+```bash
+uv run python -m clipforge learn \
+    --raw "/mnt/hgfs/VideoWorkspace/your-long-video.mp4" \
+    --shorts-dir "/mnt/hgfs/VideoWorkspace/my-shorts/" \
+    --output "/mnt/hgfs/VideoWorkspace/output/my_style_profile.json"
+```
+
+### Auto Pipeline with Personalized Style
+Run the full automated pipeline (analyze -> render) using a personalized style profile or a preset.
+
+```bash
+# Using a personalized style profile
+uv run python -m clipforge render "/mnt/hgfs/VideoWorkspace/your-video.mp4" "/mnt/hgfs/VideoWorkspace/output/your_clip_plan.json" \
+    --style-profile "/mnt/hgfs/VideoWorkspace/output/my_style_profile.json"
+
+# Using a CP-interaction preset
+uv run python -m clipforge render "/mnt/hgfs/VideoWorkspace/your-video.mp4" "/mnt/hgfs/VideoWorkspace/output/your_clip_plan.json" \
+    --preset cp
+```
 
 ## AI-Powered Collaborative Development
 
