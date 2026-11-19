@@ -4,17 +4,37 @@
 
 AI-powered video highlight detection and editing engine.
 
-## Phase 1 Usage
+## Core Features & Usage
 
-Analysis of video files:
+### 1. Note-Driven Draft Mode (New)
+The most efficient way to generate rough cuts based on your notes.
 
+**Usage:**
 ```bash
-uv run python -m clipforge info "/mnt/hgfs/VideoWorkspace/your-video.mp4"
+uv run python -m clipforge draft \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --notes-file "my_notes.txt" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
 ```
 
-## CLI Usage
+**精華快剪 v1 (Highlights Quick Cut v1) 模板:**
+> ### 🎥 影片剪輯需求
+>
+> **1. 原始影片路徑：**
+> (請填寫路徑)
+>
+> **2. 輸出儲存資料夾：**
+> (請填寫路徑)
+>
+> **3. 剪輯時間點與重點紀錄：**
+> (請填寫時間點與描述，格式 MM:SS 描述)
+> - [MM:SS] [描述]
+>
+> **4. 特殊參數確認：**
+> - 開始偏移量：往前 10 秒
+> - 剪輯長度：60 秒
 
-### Personalized Style Learning
+### 2. Personalized Style Learning
 ```bash
 uv run python -m clipforge learn \
     --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
@@ -22,19 +42,24 @@ uv run python -m clipforge learn \
     --output "style_profile.json"
 ```
 
-### Rendering (Stable Workflow)
-ClipForge generates high-quality raw clips and synchronized SRT subtitles.
-
+### 3. Final Rendering
 ```bash
 uv run python -m clipforge render "video.mp4" "plan.json"
 ```
 
-**Note:** Due to VM resource constraints, burning subtitles directly via FFmpeg is disabled for stability. Please use external tools (e.g., CapCut, Premiere) for final subtitle rendering.
+*Note: Due to VM resource constraints, burning subtitles directly via FFmpeg is disabled for stability. Use external tools (e.g., CapCut) for final subtitle rendering.*
+
+## Technologies Used
+- **Python 3.12**
+- **FFmpeg 7.0.2** (For video processing)
+- **faster-whisper** (For transcription)
+- **librosa** (For audio analysis)
+- **uv** (Package management)
 
 ## AI-Powered Collaborative Development
 Built through a collaborative AI-assisted engineering workflow involving Human Developer, ChatGPT, Google Gemini, and Codex CLI.
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     A["Human Developer"] --> B["ChatGPT"]
     A --> C["Gemini"]
@@ -48,4 +73,4 @@ flowchart TD
     H --> B
     G -- "Yes" --> I["Human Review"]
     I --> J["ClipForge Release"]
-\`\`\`
+```
