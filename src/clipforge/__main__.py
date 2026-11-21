@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 from typing import List, Dict, Any
 import shutil
-import re
+import re # Import re module for regex
 
 from clipforge.learning.analyzer import StyleLearner
 from clipforge.core.transcriber import Transcriber
@@ -40,15 +40,8 @@ def main():
     draft_parser = subparsers.add_parser("draft", help="Generate rough cuts from human notes.")
     draft_parser.add_argument("--raw", type=Path, required=True, help="Path to the raw long-form video.")
     draft_parser.add_argument("--notes-file", type=Path, required=True, help="Path to the notes file (e.g., 'MM:SS Description').")
-    draft_parser.add_argument("--output-dir", type=Path, default=Path("/mnt/hgfs/VideoWorkspace/output/drafts/"),
+    draft_parser.add_argument("--output-dir", type=Path, default=Path("/mnt/hgfs/VideoWorkspace/output/clips/"),
                                help="Output directory for rendered draft clips.")
-
-    # --- keyword-clip command ---
-    keyword_parser = subparsers.add_parser("keyword-clip", help="Clip video based on keyword.")
-    keyword_parser.add_argument("--raw", type=Path, required=True, help="Path to the raw long-form video.")
-    keyword_parser.add_argument("--output-dir", type=Path, default=Path("/mnt/hgfs/VideoWorkspace/output/clips/"),
-                                help="Output directory for rendered clips.")
-    keyword_parser.add_argument("--keyword", type=str, required=True, help="The keyword to search for.")
 
     # --- render command ---
     render_parser = subparsers.add_parser("render", help="Render video clips based on a plan.")
@@ -83,9 +76,10 @@ def main():
         finally:
             audio_extractor.cleanup_temp_files()
     elif args.command == "draft":
+        # Ensure transcript exists for draft mode
         raw_video_transcript_json_path = Path("/mnt/hgfs/VideoWorkspace/output/transcripts/") / (args.raw.stem + ".json")
         if not raw_video_transcript_json_path.exists():
-            logger.error(f"Raw video transcript not found at {raw_video_transcript_json_path}. Please transcribe the raw video first.")
+            logger.error(f"Raw video transcript not found at {raw_video_transcript_json_path}. Please transcribe the raw video first using 'uv run python -m clipforge transcribe --video {args.raw}'.")
             sys.exit(1)
 
         with open(raw_video_transcript_json_path, "r", encoding="utf-8") as f:
@@ -103,12 +97,14 @@ def main():
             aligned_segment = draft_engine.align_note(
                 target_time=note["target_time"],
                 description=note["description"],
-                segment_length=60,
-                start_offset_before_target=10
+                segment_length=60, # Fixed to 60s as per user requirement
+                start_offset_before_target=10 # Fixed to 10s offset as per user requirement
             )
             
-            description_for_filename = re.sub(r'[\\/:*?"<>|]', '', note["description"]).strip()
-            description_for_filename = re.sub(r'[\s]+', '_', description_for_filename)
+            # Sanitize description for filename
+            description_for_filename = re.sub(r'[\\/:*?"<>|]', '', note["description"]).strip() # Remove invalid chars
+            description_for_filename = re.sub(r'[\s]+', '_', description_for_filename) # Replace spaces with underscores
+            # Ensure it's not too long, e.g., max 50 chars for the description part
             if len(description_for_filename) > 50:
                 description_for_filename = description_for_filename[:50]
 
@@ -117,18 +113,22 @@ def main():
                 "segments": [aligned_segment]
             })
 
+        # Save the generated plan for render command
         temp_clips_plan_path = args.output_dir / "generated_draft_plan.json"
-        args.output_dir.mkdir(parents=True, exist_ok=True)
         with open(temp_clips_plan_path, "w", encoding="utf-8") as f:
             json.dump(generated_clips_plan, f, ensure_ascii=False, indent=4)
         
         logger.info(f"Draft plan generated at {temp_clips_plan_path}. Starting render...")
 
+        # Now call render command logic directly
         video_editor = VideoEditor()
         subtitle_builder = SubtitleBuilder()
         
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        
         for clip_data in generated_clips_plan:
             output_filename = clip_data["output_filename"]
+            
             clip_start = clip_data["segments"][0]["start"]
             clip_end = clip_data["segments"][0]["end"]
             
@@ -137,6 +137,7 @@ def main():
                 if d["start"] >= clip_start and d["end"] <= clip_end
             ]
             
+            # Shift timestamps to be relative to clip start
             for d in clip_dialogues:
                 d["start"] -= clip_start
                 d["end"] -= clip_start
@@ -153,49 +154,9 @@ def main():
                 output_path=final_shared_output_path
             )
             logger.info(f"Rendered draft clip: {final_shared_output_path}")
-
-    elif args.command == "keyword-clip":
-        raw_video_transcript_json_path = Path("/mnt/hgfs/VideoWorkspace/output/transcripts/") / (args.raw.stem + ".json")
-        if not raw_video_transcript_json_path.exists():
-            logger.error(f"Raw video transcript not found at {raw_video_transcript_json_path}. Please transcribe the raw video first.")
-            sys.exit(1)
-
-        with open(raw_video_transcript_json_path, "r", encoding="utf-8") as f:
-            full_transcript = json.load(f)
-            
-        args.output_dir.mkdir(parents=True, exist_ok=True)
-        
-        video_editor = VideoEditor()
-        subtitle_builder = SubtitleBuilder()
-        
-        matching_dialogues = [
-            d for d in full_transcript
-            if args.keyword.lower() in d["text"].lower()
-        ]
-        
-        if not matching_dialogues:
-            logger.info(f"No dialogues found containing keyword: {args.keyword}")
-            return
-
-        for i, dialogue in enumerate(matching_dialogues):
-            output_filename = f"keyword_clip_{i+1:02d}_{args.keyword}.mp4"
-            segment = {"start": dialogue["start"], "end": dialogue["end"]}
-            
-            clip_ass_path_shared = args.output_dir / (Path(output_filename).stem + ".ass")
-            subtitle_builder.generate_ass_from_dialogues([dialogue], clip_ass_path_shared)
-
-            final_shared_output_path = args.output_dir / output_filename
-            
-            video_editor.render_clip(
-                video_path=args.raw,
-                segments=[segment],
-                subtitle_path=clip_ass_path_shared,
-                output_path=final_shared_output_path
-            )
-            logger.info(f"Rendered keyword clip: {final_shared_output_path}")
+")
 
     elif args.command == "render":
-        # ... (unchanged)
         video_editor = VideoEditor()
         subtitle_builder = SubtitleBuilder()
         
