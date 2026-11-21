@@ -4,103 +4,93 @@
 
 AI 驅動的影片高光偵測與自動剪輯引擎。
 
-## 第一階段使用說明
+## 核心功能與使用方式
 
-分析影片檔案：
+### 1. 筆記驅動草稿模式 (Note-Driven Draft Mode) - 精華快剪 v1
+基於您的筆記快速生成初剪。
 
+**用法：**
 ```bash
-uv run python -m clipforge info "/mnt/hgfs/VideoWorkspace/your-video.mp4"
+uv run python -m clipforge draft \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --notes-file "my_notes.txt" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
 ```
 
-報告將產生於 `/mnt/hgfs/VideoWorkspace/output/`。
+**精華快剪 v1 模板：**
+> ### 🎥 影片剪輯需求
+>
+> **1. 原始影片路徑：**
+> (請填寫路徑)
+>
+> **2. 輸出儲存資料夾：**
+> (請填寫路徑)
+>
+> **3. 剪輯時間點與重點紀錄：**
+> (請填寫時間點與描述，格式 MM:SS 描述)
+> - [MM:SS] [描述]
+>
+> **4. 特殊參數確認：**
+> - 開始偏移量：往前 10 秒
+> - 剪輯長度：60 秒
 
-## 開發
+### 2. 關鍵字剪輯 (Keyword Clipping) - 新功能
+根據指定的關鍵字，自動剪輯包含該關鍵字的語句。
 
-- 使用 `uv` 管理依賴。
-- 執行測試: `uv run pytest`
+**用法：**
+```bash
+uv run python -m clipforge keyword-clip \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --keyword "您的關鍵字" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/clips/"
+```
 
-## 使用的技術
+**關鍵字剪輯 prompt：**
+> ### 關鍵字剪輯:
+> **1. 幫我剪輯影片，原始檔在：**
+> (請填寫路徑)
+>
+> **2. 請把輸出結果存到：**
+> (請填寫路徑)
+>
+> **3. 我的剪輯關鍵字：**
+> (請填寫關鍵字)
 
-ClipForge 運用一系列強大的工具和函式庫，實現其 AI 驅動的影片剪輯功能：
-
-### 核心影音處理
-*   **FFmpeg / FFprobe**: 核心工具，用於音軌提取、影片裁切、拼接、縮放 (1080x1920 直式輸出)、背景模糊、音量標準化 (loudnorm) 以及燒錄 ASS 字幕與大字卡。
-
-### AI 語音與音訊處理
-*   **faster-whisper**: 高效能語音轉文字函式庫，專為 CPU 推理優化，使用 `base` 模型與 `int8` 量化。
-*   **OpenCC (Open Chinese Convert)**: 用於將 `faster-whisper` 產生的簡體中文逐字稿轉換為繁體中文。
-*   **Librosa**: 音樂與音訊分析函式庫，在演唱會模式中用於 RMS 能量包絡線、節拍強度計算及高能量區段識別。
-*   **soundfile**: 提供穩健的音訊檔案 I/O，用於 `faster-whisper` 和 `librosa` 處理前的 WAV 檔案讀取。
-
-### 開發與管理
-*   **Python 3.12**: 主要程式語言。
-*   **uv**: 快速的 Python 套件管理器與虛擬環境工具。
-*   **Git / GitHub**: 版本控制與協作開發。
-*   **pytest**: 單元測試框架。
-*   **pathlib**: Python 標準函式庫，提供物件導向的檔案路徑操作。
-*   **subprocess**: Python 標準函式庫，用於安全地執行 FFmpeg 等外部命令。
-*   **JSON**: 用於結構化資料儲存 (逐字稿、剪輯計畫)。
-*   **Markdown**: 用於生成報告與文件。
-*   **ASS (Advanced SubStation Alpha)**: 一種進階字幕格式，用於自定義樣式的字幕與大字卡。
-
-## CLI 使用方式
-
-### 個人化風格學習
-透過對比原始長片與您手動剪輯好的短片資料夾，自動歸納您的剪輯風格。
-
+### 3. 個人化風格學習
 ```bash
 uv run python -m clipforge learn \
-    --raw "/mnt/hgfs/VideoWorkspace/your-long-video.mp4" \
+    --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
     --shorts-dir "/mnt/hgfs/VideoWorkspace/my-shorts/" \
     --output "style_profile.json"
 ```
 
-### 應用風格渲染
-使用學習到的風格設定檔或預設的「雙人直播切片模式 (CP Mode)」進行渲染。
-
+### 4. 最終渲染
 ```bash
-# 使用風格設定檔
-uv run python -m clipforge render "video.mp4" "plan.json" --style-profile "style_profile.json"
-
-# 使用雙人直播切片預設模式
-uv run python -m clipforge render "video.mp4" "plan.json" --preset cp
+uv run python -m clipforge render --raw "video.mp4" --clips-plan "plan.json"
 ```
 
+## 技術棧
+- **Python 3.12**
+- **FFmpeg 7.0.2**
+- **faster-whisper** (逐字稿生成)
+- **librosa** (音訊分析)
+- **uv** (套件管理)
+
 ## AI 協作開發模式
-
-ClipForge 是透過人類開發者監督，協同三個 AI 工具完成的協作工程專案。
-
-### AI 開發團隊
-
-| 參與者 | 職責 |
-|---|---|
-| 人類開發者 | 專案方向、需求、架構決策與最終審查 |
-| ChatGPT | 技術分析、架構設計與問題解決 |
-| Google Gemini | 獨立分析、替代方案評估與交叉審查 |
-| Codex CLI | 程式碼實作、除錯、測試與重構 |
-
-### 工程哲學
-
-AI 生成建議與程式碼，但工程決策始終由人類監督。目標不僅是加速編碼，而是將 AI 作為協作工具，構建可測試、易維護且實用的軟體。
+本專案是由人類開發者主導，協同 ChatGPT、Google Gemini 與 Codex CLI 三個 AI 工具完成的協作工程專案。
 
 ```mermaid
 flowchart TD
-    A["人類開發者<br/>需求與目標定義"] --> B["ChatGPT<br/>架構分析與技術方案"]
-    A --> C["Gemini<br/>獨立分析與方案挑戰"]
-
+    A["人類開發者"] --> B["ChatGPT"]
+    A --> C["Gemini"]
     B <--> C
-
-    B --> D["整合技術方案與開發任務"]
+    B --> D["任務定義"]
     C --> D
-
-    D --> E["Codex CLI<br/>程式實作與修改"]
-    E --> F["自動化測試與執行驗證"]
-    F --> G{"是否符合預期？"}
-
-    G -- "No" --> H["回饋問題與分析結果"]
+    D --> E["Codex CLI"]
+    E --> F["自動化測試"]
+    F --> G{"符合預期？"}
+    G -- "否" --> H["問題回饋"]
     H --> B
-    H --> C
-
-    G -- "Yes" --> I["人類驗收與版本確認"]
-    I --> J["ClipForge Release"]
+    G -- "是" --> I["人工審查"]
+    I --> J["ClipForge 發佈"]
 ```
