@@ -4,26 +4,82 @@
 
 AI 驅動的影片高光偵測與自動剪輯引擎。
 
-## 使用方式
+## 核心功能與使用方式
 
-### 分析影片
+### 1. 筆記驅動草稿模式 (Note-Driven Draft Mode) - 精華快剪 v1
+基於您的筆記快速生成初剪。
+
+**用法：**
 ```bash
-uv run python -m clipforge info "/mnt/hgfs/VideoWorkspace/your-video.mp4"
+uv run python -m clipforge draft \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --notes-file "my_notes.txt" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
 ```
 
-### 渲染影片 (穩定流程)
-ClipForge 會產出高品質的純淨短片與同步的 SRT 逐字稿。
+**精華快剪 v1 模板：**
+> ### 🎥 影片剪輯需求
+>
+> **1. 原始影片路徑：**
+> (請填寫路徑)
+>
+> **2. 輸出儲存資料夾：**
+> (請填寫路徑)
+>
+> **3. 剪輯時間點與重點紀錄：**
+> (請填寫時間點與描述，格式 MM:SS 描述)
+> - [MM:SS] [描述]
+>
+> **4. 特殊參數確認：**
+> - 開始偏移量：往前 10 秒
+> - 剪輯長度：60 秒
 
+### 2. 關鍵字剪輯 (Keyword Clipping) - 新功能
+根據指定的關鍵字，自動剪輯包含該關鍵字的語句。
+
+**用法：**
 ```bash
-uv run python -m clipforge render "video.mp4" "plan.json"
+uv run python -m clipforge keyword-clip \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --keyword "您的關鍵字" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/clips/"
 ```
 
-**重要說明：** 由於虛擬機資源限制，為確保系統穩定性，目前的版本預設產出「不含字幕」的純淨影片。建議將產出的影片與 SRT 檔案匯入 Windows 端的剪輯軟體（如：剪映、CapCut、Premiere）進行最後的字幕與花字渲染。
+**關鍵字剪輯 prompt：**
+> ### 關鍵字剪輯:
+> **1. 幫我剪輯影片，原始檔在：**
+> (請填寫路徑)
+>
+> **2. 請把輸出結果存到：**
+> (請填寫路徑)
+>
+> **3. 我的剪輯關鍵字：**
+> (請填寫關鍵字)
+
+### 3. 個人化風格學習
+```bash
+uv run python -m clipforge learn \
+    --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
+    --shorts-dir "/mnt/hgfs/VideoWorkspace/my-shorts/" \
+    --output "style_profile.json"
+```
+
+### 4. 最終渲染
+```bash
+uv run python -m clipforge render --raw "video.mp4" --clips-plan "plan.json"
+```
+
+## 技術棧
+- **Python 3.12**
+- **FFmpeg 7.0.2**
+- **faster-whisper** (逐字稿生成)
+- **librosa** (音訊分析)
+- **uv** (套件管理)
 
 ## AI 協作開發模式
 本專案是由人類開發者主導，協同 ChatGPT、Google Gemini 與 Codex CLI 三個 AI 工具完成的協作工程專案。
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     A["人類開發者"] --> B["ChatGPT"]
     A --> C["Gemini"]
@@ -37,4 +93,4 @@ flowchart TD
     H --> B
     G -- "是" --> I["人工審查"]
     I --> J["ClipForge 發佈"]
-\`\`\`
+```

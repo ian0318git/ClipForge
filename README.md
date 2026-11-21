@@ -6,7 +6,7 @@ AI-powered video highlight detection and editing engine.
 
 ## Core Features & Usage
 
-### 1. Note-Driven Draft Mode (New)
+### 1. Note-Driven Draft Mode - Highlights Quick Cut v1
 The most efficient way to generate rough cuts based on your notes.
 
 **Usage:**
@@ -17,24 +17,46 @@ uv run python -m clipforge draft \
     --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
 ```
 
-**精華快剪 v1 (Highlights Quick Cut v1) 模板:**
-> ### 🎥 影片剪輯需求
+**Highlights Quick Cut v1 Template:**
+> ### 🎥 Video Editing Requirements
 >
-> **1. 原始影片路徑：**
-> (請填寫路徑)
+> **1. Raw Video Path:**
+> (Please fill in the path)
 >
-> **2. 輸出儲存資料夾：**
-> (請填寫路徑)
+> **2. Output Directory:**
+> (Please fill in the path)
 >
-> **3. 剪輯時間點與重點紀錄：**
-> (請填寫時間點與描述，格式 MM:SS 描述)
-> - [MM:SS] [描述]
+> **3. Clip Timestamps & Highlights:**
+> (Format: MM:SS Description)
+> - [MM:SS] [Description]
 >
-> **4. 特殊參數確認：**
-> - 開始偏移量：往前 10 秒
-> - 剪輯長度：60 秒
+> **4. Special Parameters:**
+> - Start Offset: 10 seconds before
+> - Clip Length: 60 seconds
 
-### 2. Personalized Style Learning
+### 2. Keyword Clipping (New)
+Automatically clip sentences containing a specific keyword.
+
+**Usage:**
+```bash
+uv run python -m clipforge keyword-clip \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --keyword "your_keyword" \
+    --output-dir "/mnt/hgfs/VideoWorkspace/output/clips/"
+```
+
+**Keyword Clipping Prompt:**
+> ### 關鍵字剪輯:
+> **1. 幫我剪輯影片，原始檔在：**
+> (Please fill in the path)
+>
+> **2. 請把輸出結果存到：**
+> (Please fill in the path)
+>
+> **3. 我的剪輯關鍵字：**
+> (Please fill in the keyword)
+
+### 3. Personalized Style Learning
 ```bash
 uv run python -m clipforge learn \
     --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
@@ -42,19 +64,17 @@ uv run python -m clipforge learn \
     --output "style_profile.json"
 ```
 
-### 3. Final Rendering
+### 4. Final Rendering
 ```bash
-uv run python -m clipforge render "video.mp4" "plan.json"
+uv run python -m clipforge render --raw "video.mp4" --clips-plan "plan.json"
 ```
-
-*Note: Due to VM resource constraints, burning subtitles directly via FFmpeg is disabled for stability. Use external tools (e.g., CapCut) for final subtitle rendering.*
 
 ## Technologies Used
 - **Python 3.12**
-- **FFmpeg 7.0.2** (For video processing)
-- **faster-whisper** (For transcription)
-- **librosa** (For audio analysis)
-- **uv** (Package management)
+- **FFmpeg 7.0.2**
+- **faster-whisper**
+- **librosa**
+- **uv**
 
 ## AI-Powered Collaborative Development
 Built through a collaborative AI-assisted engineering workflow involving Human Developer, ChatGPT, Google Gemini, and Codex CLI.
