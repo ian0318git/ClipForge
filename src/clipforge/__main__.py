@@ -153,7 +153,47 @@ def main():
                 subtitle_path=clip_ass_path_shared,
                 output_path=final_shared_output_path
             )
-            logger.info(f"Rendered draft clip: {final_shared_output_path}")
+            logger.info(f"Rendered draft clip: {final_shared_output_path}
+    elif args.command == "keyword-clip":
+        raw_video_transcript_json_path = Path("/mnt/hgfs/VideoWorkspace/output/transcripts/") / (args.raw.stem + ".json")
+        if not raw_video_transcript_json_path.exists():
+            logger.error(f"Raw video transcript not found at {raw_video_transcript_json_path}. Please transcribe the raw video first.")
+            sys.exit(1)
+
+        with open(raw_video_transcript_json_path, "r", encoding="utf-8") as f:
+            full_transcript = json.load(f)
+            
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        
+        video_editor = VideoEditor()
+        subtitle_builder = SubtitleBuilder()
+        
+        matching_dialogues = [
+            d for d in full_transcript
+            if args.keyword.lower() in d["text"].lower()
+        ]
+        
+        if not matching_dialogues:
+            logger.info(f"No dialogues found containing keyword: {args.keyword}")
+            sys.exit(0)
+
+        for i, dialogue in enumerate(matching_dialogues):
+            output_filename = f"keyword_clip_{i+1:02d}_{args.keyword}.mp4"
+            segment = {"start": dialogue["start"], "end": dialogue["end"]}
+            
+            clip_ass_path_shared = args.output_dir / (Path(output_filename).stem + ".ass")
+            subtitle_builder.generate_ass_from_dialogues([dialogue], clip_ass_path_shared)
+
+            final_shared_output_path = args.output_dir / output_filename
+            
+            video_editor.render_clip(
+                video_path=args.raw,
+                segments=[segment],
+                subtitle_path=clip_ass_path_shared,
+                output_path=final_shared_output_path
+            )
+            logger.info(f"Rendered keyword clip: {final_shared_output_path}")
+")
 ")
 
     elif args.command == "render":
