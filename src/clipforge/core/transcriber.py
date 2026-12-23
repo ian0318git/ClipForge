@@ -6,7 +6,7 @@ from faster_whisper import WhisperModel
 
 try:
     from opencc import OpenCC
-except ImportError:
+except ImportError:  # optional: without it, text stays as Whisper output it
     OpenCC = None
 
 logger = logging.getLogger(__name__)
@@ -21,13 +21,18 @@ class Transcriber:
 
     def transcribe(self, audio_path: Path, chunk_seconds: int = 600) -> List[Dict[str, Any]]:
         logger.info("Starting transcription...")
+        # AudioExtractor always produces 16kHz mono 16-bit WAV. Read it with
+        # the stdlib wave module in 10-minute chunks: bounded memory on long
+        # videos (the old whole-file soundfile read OOMed), no soundfile
+        # dependency, and no reliance on faster-whisper's own file decoder.
         import wave
         import numpy as np
 
         results = []
         with wave.open(str(audio_path), "rb") as wav:
             rate = wav.getframerate()
-            assert wav.getnchannels() == 1 and wav.getsampwidth() == 2,                 "expected 16kHz mono 16-bit WAV from AudioExtractor"
+            assert wav.getnchannels() == 1 and wav.getsampwidth() == 2, \
+                "expected 16kHz mono 16-bit WAV from AudioExtractor"
             offset = 0.0
             while True:
                 frames = wav.readframes(rate * chunk_seconds)
@@ -47,17 +52,17 @@ class Transcriber:
                     results.append({
                         "start": round(offset + segment.start, 3),
                         "end": round(offset + segment.end, 3),
-                        "text": text.strip()
+                        "text": text.strip(),
                     })
-                offset += chunk_seconds
+                offset += len(audio) / rate
         return results
 
     def save_srt(self, results: List[Dict[str, Any]], output_path: Path):
         with open(output_path, "w", encoding="utf-8") as f:
             for i, seg in enumerate(results, 1):
                 f.write(f"{i}\n")
-                f.write(f"{self._format_ts(seg['start'])} --> {self._format_ts(seg['end'])}\n")
-                f.write(f"{seg['text']}\n\n")
+                f.write(f"{self._format_ts(seg["start"])} --> {self._format_ts(seg["end"])}\n")
+                f.write(f"{seg["text"]}\n\n")
 
     def save_json(self, results: List[Dict[str, Any]], output_path: Path):
         with open(output_path, "w", encoding="utf-8") as f:

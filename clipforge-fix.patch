@@ -1,0 +1,389 @@
+diff -ruN '--exclude=.git' '--exclude=__pycache__' ClipForge-public/README_zh.md ClipForge-fix/README_zh.md
+--- a/README_zh.md
++++ b/README_zh.md
+@@ -1,36 +1,99 @@
+ # ClipForge
+ 
+-AI-powered video editing engine. 讓你的影片自動生成精華快剪！
++[English](README.md) | [繁體中文](README_zh.md)
+ 
+-## 使用說明
++AI 驅動的影片高光偵測與自動剪輯引擎。
++
++## 核心功能與使用方式
+ 
+ ### 1. 筆記驅動草稿模式 (Note-Driven Draft Mode) - 精華快剪 v1
+ 基於您的筆記快速生成初剪。
+ 
+-**用法：**（路徑都是相對路徑，任何機器都能跑；先  或設 ）
+-
++**用法：**（路徑都是相對路徑，任何機器都能跑；先 `pip install -e .` 或設 `PYTHONPATH=src`）
++```bash
++python -m clipforge draft \
++    --raw "./video.mp4" \
++    --notes-file "my_notes.txt" \
++    --output-dir "./output/drafts/"
++```
+ 
+ **精華快剪 v1 模板：**
+-> ### 🎥 筆記模板
++> ### 🎥 影片剪輯需求
+ >
+ > **1. 原始影片路徑：**
+ > (請填寫路徑)
+ >
+-> **2. 關鍵字：**
+-> (請填寫關鍵字)
++> **2. 輸出儲存資料夾：**
++> (請填寫路徑)
++>
++> **3. 剪輯時間點與重點紀錄：**
++> (請填寫時間點與描述，格式 MM:SS 描述)
++> - [MM:SS] [描述]
++>
++> **4. 特殊參數確認：**
++> - 開始偏移量：往前 10 秒
++> - 剪輯長度：60 秒
+ 
+-### 2. 關鍵字剪輯 (Keyword Clipping)
+-根據關鍵字自動剪輯影片。
++### 2. 關鍵字剪輯 (Keyword Clipping) - 新功能
++根據指定的關鍵字，自動剪輯包含該關鍵字的語句。
+ 
+ **用法：**
+-
++```bash
++python -m clipforge keyword-clip \
++    --raw "./video.mp4" \
++    --keyword "您的關鍵字" \
++    --output-dir "./output/clips/"
++```
++
++**關鍵字剪輯 prompt：**
++> ### 關鍵字剪輯:
++> **1. 幫我剪輯影片，原始檔在：**
++> (請填寫路徑)
++>
++> **2. 請把輸出結果存到：**
++> (請填寫路徑)
++>
++> **3. 我的剪輯關鍵字：**
++> (請填寫關鍵字)
+ 
+ ### 3. 個人化風格學習
+-
++```bash
++python -m clipforge learn \
++    --raw "./long-video.mp4" \
++    --shorts-dir "./my-shorts/" \
++    --output "style_profile.json"
++```
+ 
+ ### 4. 最終渲染
++```bash
++python -m clipforge render --raw "video.mp4" --clips-plan "plan.json"
++```
++
++## 技術棧
++- **Python 3.12**
++- **FFmpeg 7.0.2**
++- **faster-whisper** (逐字稿生成)
++- **librosa** (音訊分析)
++- **uv** (套件管理)
++
++## AI 協作開發模式
++本專案是由人類開發者主導，協同 ChatGPT、Google Gemini 與 Codex CLI 三個 AI 工具完成的協作工程專案。
++
++```mermaid
++flowchart TD
++    A["人類開發者"] --> B["ChatGPT"]
++    A --> C["Gemini"]
++    B <--> C
++    B --> D["任務定義"]
++    C --> D
++    D --> E["Codex CLI"]
++    E --> F["自動化測試"]
++    F --> G{"符合預期？"}
++    G -- "否" --> H["問題回饋"]
++    H --> B
++    G -- "是" --> I["人工審查"]
++    I --> J["ClipForge 發佈"]
++```
+ 
+-
+-### 5. Watch 模式
+-監控資料夾並自動處理。
+-
++> 字幕預設輸出 ASS 旁檔、不燒進影片（原行為）；加 `--burn-subtitles` 才燒字幕。
++> `draft`/`keyword-clip`/`render` 只需要 Python 標準函式庫 + FFmpeg；`transcribe` 才需要 faster-whisper + opencc。
+diff -ruN '--exclude=.git' '--exclude=__pycache__' ClipForge-public/src/clipforge/__main__.py ClipForge-fix/src/clipforge/__main__.py
+--- a/src/clipforge/__main__.py
++++ b/src/clipforge/__main__.py
+@@ -10,6 +10,7 @@
+ logger = logging.getLogger(__name__)
+ 
+ # Portable defaults: relative to the current working directory.
++# Override with --output-dir / --transcript-dir on any machine.
+ DEFAULT_TRANSCRIPT_DIR = Path("output/transcripts")
+ DEFAULT_CLIPS_DIR = Path("output/clips")
+ 
+@@ -82,6 +83,8 @@
+ 
+ 
+ def _write_status(watch_dir: Path, state: str, message: str, outputs=None, raw=None):
++    """Status file in the shared folder, so an outside watcher (e.g. Muse
++    reading the Windows side) can follow progress without touching the VM."""
+     import datetime
+     status = {
+         "state": state,
+@@ -166,6 +169,9 @@
+ 
+ 
+ def _watch(args):
++    """Watch a shared folder: when notes.txt / keywords.txt appear or change
++    (and file sizes are stable, i.e. copying finished), transcribe if needed
++    and render the rough cuts. Progress goes to clipforge_status.json."""
+     import time
+     watch_dir = args.dir.resolve()
+     watch_dir.mkdir(parents=True, exist_ok=True)
+@@ -177,6 +183,8 @@
+         except Exception:
+             last_done = None
+     pending = None
++    # No idle write at startup: it would overwrite a previous done/error
++    # status that an outside watcher may not have read yet.
+     while True:
+         raw = _pick_raw(watch_dir, args.raw)
+         watched = [raw, watch_dir / "notes.txt", watch_dir / "keywords.txt"]
+@@ -185,6 +193,8 @@
+             (watch_dir / n).exists() and (watch_dir / n).read_text(encoding="utf-8").strip()
+             for n in ("notes.txt", "keywords.txt")
+         )
++        # In loop mode require the same signature twice in a row, so a video
++        # still being copied into the shared folder is never processed early.
+         stable = args.once or sig == pending
+         pending = sig
+         if has_job and stable and sig != last_done:
+@@ -196,7 +206,7 @@
+                 _write_status(watch_dir, "error", f"{type(e).__name__}: {e}", raw=raw)
+                 if args.once:
+                     raise
+-                last_done = sig
++                last_done = sig  # do not retry the same broken job every poll
+         if args.once:
+             if not has_job:
+                 _write_status(watch_dir, "idle", "Nothing to do (no raw video or empty notes/keywords)")
+@@ -255,6 +265,7 @@
+     args = parser.parse_args()
+ 
+     if args.command == "learn-analyze":
++        # Lazy import: only this command needs rapidfuzz / faster-whisper.
+         from clipforge.learning.analyzer import StyleLearner
+         learner = StyleLearner()
+         learner.analyze(args.raw, args.shorts_dir, args.output_dir)
+@@ -294,10 +305,10 @@
+             aligned_segment = draft_engine.align_note(
+                 target_time=note["target_time"],
+                 description=note["description"],
+-                segment_length=60,
+-                start_offset_before_target=10,
++                segment_length=60,  # 精華快剪 v1: fixed 60s
++                start_offset_before_target=10,  # 精華快剪 v1: fixed 10s offset
+             )
+-            description_for_filename = re.sub(r'[\/:*?"<>|]', '', note["description"]).strip()
++            description_for_filename = re.sub(r'[\\/:*?"<>|]', '', note["description"]).strip()
+             description_for_filename = re.sub(r'[\s]+', '_', description_for_filename)
+             if len(description_for_filename) > 50:
+                 description_for_filename = description_for_filename[:50]
+@@ -325,7 +336,7 @@
+             logger.info(f"No dialogues found containing keyword: {args.keyword}")
+             sys.exit(0)
+ 
+-        safe_keyword = re.sub(r'[\/:*?"<>|\s]+', '_', args.keyword)
++        safe_keyword = re.sub(r'[\\/:*?"<>|\s]+', '_', args.keyword)
+         clips_plan = [
+             {
+                 "output_filename": f"keyword_clip_{i+1:02d}_{safe_keyword}.mp4",
+@@ -337,15 +348,18 @@
+                       args.output_dir, args.burn_subtitles)
+ 
+     elif args.command == "render":
+-        full_transcript = _load_transcript(args.transcript_dir, args.raw, required=False)
+         with open(args.clips_plan, "r", encoding="utf-8") as f:
+             clips_plan = _normalize_plan(json.load(f))
++        full_transcript = _load_transcript(args.transcript_dir, args.raw, required=False)
+         _render_clips(args.raw, clips_plan, full_transcript,
+                       args.output_dir, args.burn_subtitles)
++
+     elif args.command == "watch":
+         _watch(args)
++
+     else:
+         parser.print_help()
+ 
++
+ if __name__ == "__main__":
+     main()
+diff -ruN '--exclude=.git' '--exclude=__pycache__' ClipForge-public/src/clipforge/core/transcriber.py ClipForge-fix/src/clipforge/core/transcriber.py
+--- a/src/clipforge/core/transcriber.py
++++ b/src/clipforge/core/transcriber.py
+@@ -6,7 +6,7 @@
+ 
+ try:
+     from opencc import OpenCC
+-except ImportError:
++except ImportError:  # optional: without it, text stays as Whisper output it
+     OpenCC = None
+ 
+ logger = logging.getLogger(__name__)
+@@ -21,13 +21,18 @@
+ 
+     def transcribe(self, audio_path: Path, chunk_seconds: int = 600) -> List[Dict[str, Any]]:
+         logger.info("Starting transcription...")
++        # AudioExtractor always produces 16kHz mono 16-bit WAV. Read it with
++        # the stdlib wave module in 10-minute chunks: bounded memory on long
++        # videos (the old whole-file soundfile read OOMed), no soundfile
++        # dependency, and no reliance on faster-whisper's own file decoder.
+         import wave
+         import numpy as np
+ 
+         results = []
+         with wave.open(str(audio_path), "rb") as wav:
+             rate = wav.getframerate()
+-            assert wav.getnchannels() == 1 and wav.getsampwidth() == 2,                 "expected 16kHz mono 16-bit WAV from AudioExtractor"
++            assert wav.getnchannels() == 1 and wav.getsampwidth() == 2, \
++                "expected 16kHz mono 16-bit WAV from AudioExtractor"
+             offset = 0.0
+             while True:
+                 frames = wav.readframes(rate * chunk_seconds)
+@@ -47,17 +52,17 @@
+                     results.append({
+                         "start": round(offset + segment.start, 3),
+                         "end": round(offset + segment.end, 3),
+-                        "text": text.strip()
++                        "text": text.strip(),
+                     })
+-                offset += chunk_seconds
++                offset += len(audio) / rate
+         return results
+ 
+     def save_srt(self, results: List[Dict[str, Any]], output_path: Path):
+         with open(output_path, "w", encoding="utf-8") as f:
+             for i, seg in enumerate(results, 1):
+                 f.write(f"{i}\n")
+-                f.write(f"{self._format_ts(seg['start'])} --> {self._format_ts(seg['end'])}\n")
+-                f.write(f"{seg['text']}\n\n")
++                f.write(f"{self._format_ts(seg["start"])} --> {self._format_ts(seg["end"])}\n")
++                f.write(f"{seg["text"]}\n\n")
+ 
+     def save_json(self, results: List[Dict[str, Any]], output_path: Path):
+         with open(output_path, "w", encoding="utf-8") as f:
+diff -ruN '--exclude=.git' '--exclude=__pycache__' ClipForge-public/src/clipforge/core/video_editor.py ClipForge-fix/src/clipforge/core/video_editor.py
+--- a/src/clipforge/core/video_editor.py
++++ b/src/clipforge/core/video_editor.py
+@@ -1,41 +1,78 @@
+ import subprocess
+ import logging
++import shutil
+ import tempfile
+ from pathlib import Path
+-from typing import List, Dict, Any, Optional
+-import shutil
++from typing import List, Dict, Any
+ 
+ logger = logging.getLogger(__name__)
+ 
++
+ class VideoEditor:
+     def __init__(self, ffmpeg_path: str = "ffmpeg"):
+         self.ffmpeg_path = ffmpeg_path
+ 
+-    def render_clip(self, video_path: Path, segments: List[Dict[str, Any]], subtitle_path: Optional[Path], output_path: Path, burn_subtitles: bool = False):
+-        output_path.parent.mkdir(parents=True, exist_ok=True)
+-        
+-        clip = segments[0]
+-        
+-        # Build command
+-        cmd = [self.ffmpeg_path, "-y"]
+-        cmd.extend(["-ss", str(clip['start']), "-to", str(clip['end'])])
+-        cmd.extend(["-i", str(video_path)])
+-        
+-        if burn_subtitles and subtitle_path and subtitle_path.exists():
+-            temp_ass = Path(tempfile.gettempdir()) / "burn_subtitles.ass"
+-            shutil.copy(subtitle_path, temp_ass)
+-            
+-            escaped_ass = str(temp_ass).replace(":", "\:").replace("\", "/")
+-            cmd.extend(["-vf", f"ass={escaped_ass}"])
+-            
+-        cmd.extend([
++    def _render_segment(self, video_path: Path, clip: Dict[str, Any], out_path: Path,
++                        subtitle_path: Path = None):
++        # Absolute paths: cwd changes when burning subtitles (see below),
++        # which would otherwise break relative input/output paths.
++        video_path = Path(video_path).resolve()
++        out_path = Path(out_path).resolve()
++        cmd = [
++            self.ffmpeg_path, "-y",
++            "-ss", str(clip["start"]),
++            "-to", str(clip["end"]),
++            "-i", str(video_path),
++        ]
++        cwd = None
++        if subtitle_path is not None:
++            # Copy the ASS to an ASCII name in a temp dir so the subtitles
++            # filter never has to escape spaces/CJK/Windows drive colons.
++            tmp_dir = Path(tempfile.mkdtemp(prefix="clipforge-subs-"))
++            shutil.copy(subtitle_path, tmp_dir / "subs.ass")
++            cmd += ["-vf", "subtitles=subs.ass"]
++            cwd = str(tmp_dir)
++        cmd += [
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+             "-c:a", "aac", "-b:a", "128k",
+             "-movflags", "+faststart",
+-            str(output_path)
+-        ])
+-        
+-        logger.info(f"Rendering {output_path.name}...")
+-        subprocess.run(cmd, check=True, capture_output=True)
+-        logger.info(f"Render complete: {output_path}")
++            str(out_path),
++        ]
++        subprocess.run(cmd, check=True, capture_output=True, cwd=cwd)
++
++    def render_clip(self, video_path: Path, segments: List[Dict[str, Any]],
++                    subtitle_path: Path, output_path: Path,
++                    burn_subtitles: bool = False):
++        """Render one clip. Default keeps the original behaviour: the ASS is a
++        sidecar file and is not burned in. Pass burn_subtitles=True to burn it."""
++        output_path.parent.mkdir(parents=True, exist_ok=True)
++        subs = subtitle_path if (burn_subtitles and subtitle_path and Path(subtitle_path).exists()) else None
+ 
++        if len(segments) == 1:
++            logger.info(f"Rendering {output_path.name} (burn_subtitles={bool(subs)})...")
++            self._render_segment(video_path, segments[0], output_path, subs)
++        else:
++            # Multiple segments: render each, concat with stream copy, then
++            # burn subtitles in one final pass if requested.
++            with tempfile.TemporaryDirectory(prefix="clipforge-render-") as tmp:
++                tmp_dir = Path(tmp)
++                parts = []
++                for i, clip in enumerate(segments):
++                    part = tmp_dir / f"part_{i:03d}.mp4"
++                    self._render_segment(video_path, clip, part)
++                    parts.append(part)
++                concat_list = tmp_dir / "concat.txt"
++                concat_list.write_text(
++                    "".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
++                joined = tmp_dir / "joined.mp4"
++                subprocess.run(
++                    [self.ffmpeg_path, "-y", "-f", "concat", "-safe", "0",
++                     "-i", str(concat_list), "-c", "copy",
++                     "-movflags", "+faststart", str(joined)],
++                    check=True, capture_output=True)
++                if subs:
++                    self._render_segment(joined, {"start": 0, "end": 10**9},
++                                         output_path, subs)
++                else:
++                    shutil.copy(joined, output_path)
++        logger.info(f"Render complete: {output_path}")
+

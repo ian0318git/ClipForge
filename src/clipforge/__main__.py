@@ -10,6 +10,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message
 logger = logging.getLogger(__name__)
 
 # Portable defaults: relative to the current working directory.
+# Override with --output-dir / --transcript-dir on any machine.
 DEFAULT_TRANSCRIPT_DIR = Path("output/transcripts")
 DEFAULT_CLIPS_DIR = Path("output/clips")
 
@@ -82,6 +83,8 @@ def _normalize_plan(plan):
 
 
 def _write_status(watch_dir: Path, state: str, message: str, outputs=None, raw=None):
+    """Status file in the shared folder, so an outside watcher (e.g. Muse
+    reading the Windows side) can follow progress without touching the VM."""
     import datetime
     status = {
         "state": state,
@@ -166,6 +169,9 @@ def _run_watch_once(watch_dir: Path, raw: Path, burn_subtitles: bool, model: str
 
 
 def _watch(args):
+    """Watch a shared folder: when notes.txt / keywords.txt appear or change
+    (and file sizes are stable, i.e. copying finished), transcribe if needed
+    and render the rough cuts. Progress goes to clipforge_status.json."""
     import time
     watch_dir = args.dir.resolve()
     watch_dir.mkdir(parents=True, exist_ok=True)
@@ -177,6 +183,8 @@ def _watch(args):
         except Exception:
             last_done = None
     pending = None
+    # No idle write at startup: it would overwrite a previous done/error
+    # status that an outside watcher may not have read yet.
     while True:
         raw = _pick_raw(watch_dir, args.raw)
         watched = [raw, watch_dir / "notes.txt", watch_dir / "keywords.txt"]
@@ -185,6 +193,8 @@ def _watch(args):
             (watch_dir / n).exists() and (watch_dir / n).read_text(encoding="utf-8").strip()
             for n in ("notes.txt", "keywords.txt")
         )
+        # In loop mode require the same signature twice in a row, so a video
+        # still being copied into the shared folder is never processed early.
         stable = args.once or sig == pending
         pending = sig
         if has_job and stable and sig != last_done:
@@ -196,7 +206,7 @@ def _watch(args):
                 _write_status(watch_dir, "error", f"{type(e).__name__}: {e}", raw=raw)
                 if args.once:
                     raise
-                last_done = sig
+                last_done = sig  # do not retry the same broken job every poll
         if args.once:
             if not has_job:
                 _write_status(watch_dir, "idle", "Nothing to do (no raw video or empty notes/keywords)")
@@ -255,6 +265,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "learn-analyze":
+        # Lazy import: only this command needs rapidfuzz / faster-whisper.
         from clipforge.learning.analyzer import StyleLearner
         learner = StyleLearner()
         learner.analyze(args.raw, args.shorts_dir, args.output_dir)
@@ -294,10 +305,10 @@ def main():
             aligned_segment = draft_engine.align_note(
                 target_time=note["target_time"],
                 description=note["description"],
-                segment_length=60,
-                start_offset_before_target=10,
+                segment_length=60,  # 精華快剪 v1: fixed 60s
+                start_offset_before_target=10,  # 精華快剪 v1: fixed 10s offset
             )
-            description_for_filename = re.sub(r'[\/:*?"<>|]', '', note["description"]).strip()
+            description_for_filename = re.sub(r'[\\/:*?"<>|]', '', note["description"]).strip()
             description_for_filename = re.sub(r'[\s]+', '_', description_for_filename)
             if len(description_for_filename) > 50:
                 description_for_filename = description_for_filename[:50]
@@ -325,7 +336,7 @@ def main():
             logger.info(f"No dialogues found containing keyword: {args.keyword}")
             sys.exit(0)
 
-        safe_keyword = re.sub(r'[\/:*?"<>|\s]+', '_', args.keyword)
+        safe_keyword = re.sub(r'[\\/:*?"<>|\s]+', '_', args.keyword)
         clips_plan = [
             {
                 "output_filename": f"keyword_clip_{i+1:02d}_{safe_keyword}.mp4",
@@ -337,15 +348,18 @@ def main():
                       args.output_dir, args.burn_subtitles)
 
     elif args.command == "render":
-        full_transcript = _load_transcript(args.transcript_dir, args.raw, required=False)
         with open(args.clips_plan, "r", encoding="utf-8") as f:
             clips_plan = _normalize_plan(json.load(f))
+        full_transcript = _load_transcript(args.transcript_dir, args.raw, required=False)
         _render_clips(args.raw, clips_plan, full_transcript,
                       args.output_dir, args.burn_subtitles)
+
     elif args.command == "watch":
         _watch(args)
+
     else:
         parser.print_help()
+
 
 if __name__ == "__main__":
     main()
