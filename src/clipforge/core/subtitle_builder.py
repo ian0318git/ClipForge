@@ -5,7 +5,7 @@ from typing import List, Dict, Any
 logger = logging.getLogger(__name__)
 
 class SubtitleBuilder:
-    def __init__(self, font_name: str = "WenQuanYi Zen Hei"):
+    def __init__(self, font_name: str = "Noto Sans CJK TC"):
         self.font_name = font_name
 
     def generate_ass_from_dialogues(self, dialogues: List[Dict[str, Any]], output_path: Path):

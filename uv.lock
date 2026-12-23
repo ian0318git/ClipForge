@@ -280,11 +280,14 @@ name = "clipforge"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "av" },
     { name = "faster-whisper" },
-    { name = "librosa" },
     { name = "opencc-python-reimplemented" },
     { name = "rapidfuzz" },
+]
+
+[package.optional-dependencies]
+concert = [
+    { name = "librosa" },
     { name = "soundfile" },
 ]
 
@@ -295,13 +298,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "av", specifier = ">=19.0.2" },
     { name = "faster-whisper", specifier = ">=1.2.1" },
-    { name = "librosa", specifier = ">=1.0.0" },
+    { name = "librosa", marker = "extra == 'concert'", specifier = ">=1.0.0" },
     { name = "opencc-python-reimplemented", specifier = ">=0.1.7" },
     { name = "rapidfuzz", specifier = ">=3.14.6" },
-    { name = "soundfile", specifier = ">=0.14.0" },
+    { name = "soundfile", marker = "extra == 'concert'", specifier = ">=0.14.0" },
 ]
+provides-extras = ["concert"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]
