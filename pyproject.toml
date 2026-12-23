@@ -4,14 +4,18 @@ version = "0.1.0"
 description = "AI-powered video editing engine"
 authors = [{name = "Ian Chang", email = "ian0318@gmail.com"}]
 dependencies = [
-    "av>=19.0.2",
     "faster-whisper>=1.2.1",
-    "librosa>=1.0.0",
     "opencc-python-reimplemented>=0.1.7",
     "rapidfuzz>=3.14.6",
-    "soundfile>=0.14.0",
 ]
 requires-python = ">=3.12"
+
+# Only the concert analyzer needs these; the quick-cut pipeline does not.
+[project.optional-dependencies]
+concert = [
+    "librosa>=1.0.0",
+    "soundfile>=0.14.0",
+]
 
 [build-system]
 requires = ["hatchling"]

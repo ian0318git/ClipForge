@@ -2,10 +2,16 @@ import json
 import logging
 from pathlib import Path
 from typing import List, Dict, Any
-from rapidfuzz import process, fuzz
 from clipforge.core.transcriber import Transcriber
 from clipforge.core.media_info import get_media_info
 from clipforge.core.audio_extractor import extract_audio, cleanup_audio
+
+try:
+    from rapidfuzz import process, fuzz
+except ImportError:
+    from difflib import SequenceMatcher
+    process = None
+    fuzz = None
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +46,13 @@ class StyleLearner:
             "out_point_reason": "出刀處保留了情緒完整的尾韻。"
         }
 
+    def _fuzzy_match(self, short_text: str, raw_text_full: str) -> float:
+        if fuzz:
+            match = process.extractOne(short_text, [raw_text_full], scorer=fuzz.token_sort_ratio)
+            return match[1] if match else 0.0
+        else:
+            return SequenceMatcher(None, short_text, raw_text_full).ratio() * 100
+
     def analyze(self, raw_video: Path, shorts_dir: Path, output_dir: Path):
         output_dir.mkdir(parents=True, exist_ok=True)
         cache_dir = output_dir / "cache"
@@ -52,10 +65,9 @@ class StyleLearner:
             short_transcript = self._get_transcript(short, cache_dir)
             short_text = " ".join([s["text"] for s in short_transcript])
             
-            # 模糊匹配
-            match = process.extractOne(short_text, [raw_text_full], scorer=fuzz.token_sort_ratio)
+            score = self._fuzzy_match(short_text, raw_text_full)
             
-            if match and match[1] > 60:
+            if score > 60:
                 # 簡單的前後文提取 (15s pre/post)
                 # 在真實場景中，需要根據時間戳進行精確定位
                 start_time = 100.0 # Placeholder

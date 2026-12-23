@@ -1,13 +1,17 @@
 import subprocess
 import logging
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 class AudioExtractor:
-    def __init__(self, tmp_dir: str = "/tmp/clipforge"):
-        self.tmp_dir = Path(tmp_dir)
+    def __init__(self, tmp_dir: str = None):
+        if tmp_dir:
+            self.tmp_dir = Path(tmp_dir)
+        else:
+            self.tmp_dir = Path(tempfile.gettempdir()) / "clipforge"
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
         self.last_output = None
 
