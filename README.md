@@ -37,6 +37,7 @@ uv run python -m clipforge draft \
 
 
 ### 2. Keyword Clipping (Feature)
+### 4. Keyword Clipping (Feature)
 Automatically extract clips containing specific keywords.
 
 **Usage:**
@@ -57,6 +58,7 @@ uv run python -m clipforge keyword-clip \
 > (請填寫關鍵字)
 
 ### 3. Personalized Style Learning
+### 2. Personalized Style Learning
 ```bash
 uv run python -m clipforge learn \
     --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
