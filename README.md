@@ -12,57 +12,56 @@ The most efficient way to generate rough cuts based on your notes.
 **Usage:**
 ```bash
 uv run python -m clipforge draft \
-    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --raw "./video.mp4" \
     --notes-file "my_notes.txt" \
-    --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
+    --output-dir "./output/drafts/"
 ```
 *(Add `--burn-subtitles` to burn subtitles into the video; default is to output ASS sidecar files.)*
 
-**精華快剪 v1 (Highlights Quick Cut v1) 模板:**
-> ### 🎥 影片剪輯需求
+**Highlights Quick Cut v1 Template:**
+> ### 🎥 Video Editing Request
 >
-> **1. 原始影片路徑：**
-> (請填寫路徑)
+> **1. Raw Video Path:**
+> (Enter path)
 >
-> **2. 輸出儲存資料夾：**
-> (請填寫路徑)
+> **2. Output Directory:**
+> (Enter path)
 >
-> **3. 剪輯時間點與重點紀錄：**
-> (請填寫時間點與描述，格式 MM:SS 描述)
-> - [MM:SS] [描述]
+> **3. Timestamps & Notes:**
+> (Enter timestamps and descriptions in MM:SS format)
+> - [MM:SS] [Description]
 >
-> **4. 特殊參數確認：**
-> - 開始偏移量：往前 10 秒
-> - 剪輯長度：60 秒
+> **4. Parameters:**
+> - Start Offset: -10 seconds
+> - Clip Length: 60 seconds
 
 
 ### 2. Keyword Clipping (Feature)
-### 4. Keyword Clipping (Feature)
 Automatically extract clips containing specific keywords.
 
 **Usage:**
 ```bash
 uv run python -m clipforge keyword-clip \
-    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
-    --keyword "your_keyword"
+    --raw "./video.mp4" \
+    --keyword "your_keyword" \
+    --output-dir "./output/clips/"
 ```
 *(Add `--burn-subtitles` to burn subtitles into the video.)*
 
-**關鍵字剪輯 (Keyword Clipping) 模板:**
-> ### 🎥 關鍵字剪輯需求
+**Keyword Clipping Template:**
+> ### 🎥 Keyword Clipping Request
 >
-> **1. 原始影片路徑：**
-> (請填寫路徑)
+> **1. Raw Video Path:**
+> (Enter path)
 >
-> **2. 關鍵字：**
-> (請填寫關鍵字)
+> **2. Keyword:**
+> (Enter keyword)
 
 ### 3. Personalized Style Learning
-### 2. Personalized Style Learning
 ```bash
 uv run python -m clipforge learn \
-    --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
-    --shorts-dir "/mnt/hgfs/VideoWorkspace/my-shorts/" \
+    --raw "./long-video.mp4" \
+    --shorts-dir "./my-shorts/" \
     --output "style_profile.json"
 ```
 
@@ -77,7 +76,7 @@ Watch a shared folder for input files (`notes.txt` or `keywords.txt`) and automa
 
 **Usage:**
 ```bash
-uv run python -m clipforge watch --dir /mnt/hgfs/VideoWorkspace/tmp_render
+uv run python -m clipforge watch --dir ./tmp_render
 ```
 *(Add `--burn-subtitles` to burn subtitles; add `--model <size>` to specify whisper model.)*
 
