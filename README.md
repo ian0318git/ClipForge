@@ -16,6 +16,7 @@ uv run python -m clipforge draft \
     --notes-file "my_notes.txt" \
     --output-dir "/mnt/hgfs/VideoWorkspace/output/drafts/"
 ```
+*(Add `--burn-subtitles` to burn subtitles into the video; default is to output ASS sidecar files.)*
 
 **精華快剪 v1 (Highlights Quick Cut v1) 模板:**
 > ### 🎥 影片剪輯需求
@@ -34,7 +35,28 @@ uv run python -m clipforge draft \
 > - 開始偏移量：往前 10 秒
 > - 剪輯長度：60 秒
 
-### 2. Personalized Style Learning
+
+### 2. Keyword Clipping (Feature)
+Automatically extract clips containing specific keywords.
+
+**Usage:**
+```bash
+uv run python -m clipforge keyword-clip \
+    --raw "/mnt/hgfs/VideoWorkspace/video.mp4" \
+    --keyword "your_keyword"
+```
+*(Add `--burn-subtitles` to burn subtitles into the video.)*
+
+**關鍵字剪輯 (Keyword Clipping) 模板:**
+> ### 🎥 關鍵字剪輯需求
+>
+> **1. 原始影片路徑：**
+> (請填寫路徑)
+>
+> **2. 關鍵字：**
+> (請填寫關鍵字)
+
+### 3. Personalized Style Learning
 ```bash
 uv run python -m clipforge learn \
     --raw "/mnt/hgfs/VideoWorkspace/long-video.mp4" \
@@ -42,12 +64,20 @@ uv run python -m clipforge learn \
     --output "style_profile.json"
 ```
 
-### 3. Final Rendering
+### 4. Final Rendering
 ```bash
-uv run python -m clipforge render "video.mp4" "plan.json"
+uv run python -m clipforge render --raw "video.mp4" --clips-plan "plan.json"
 ```
+*(Add `--burn-subtitles` to burn subtitles into the video.)*
 
-*Note: Due to VM resource constraints, burning subtitles directly via FFmpeg is disabled for stability. Use external tools (e.g., CapCut) for final subtitle rendering.*
+### 5. Watch Mode (Automated)
+Watch a shared folder for input files (`notes.txt` or `keywords.txt`) and automatically process them when they appear.
+
+**Usage:**
+```bash
+uv run python -m clipforge watch --dir /mnt/hgfs/VideoWorkspace/tmp_render
+```
+*(Add `--burn-subtitles` to burn subtitles; add `--model <size>` to specify whisper model.)*
 
 ## Technologies Used
 - **Python 3.12**
@@ -55,6 +85,8 @@ uv run python -m clipforge render "video.mp4" "plan.json"
 - **faster-whisper** (For transcription)
 - **librosa** (For audio analysis)
 - **uv** (Package management)
+
+*Note: `draft`/`keyword-clip`/`render` only require standard Python libraries + FFmpeg; `transcribe` requires faster-whisper + opencc.*
 
 ## AI-Powered Collaborative Development
 Built through a collaborative AI-assisted engineering workflow involving Human Developer, ChatGPT, Google Gemini, and Codex CLI.
